@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LEDGER — Finance Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0f0f13; --bg2: #16161c; --bg3: #1c1c24; --bg4: #22222c;
+  --border: rgba(255,255,255,0.07); --border2: rgba(255,255,255,0.12);
+  --green: #00e5a0; --green-bg: rgba(0,229,160,0.08); --green-border: rgba(0,229,160,0.2);
+  --red: #ff4d6d; --red-bg: rgba(255,77,109,0.08); --red-border: rgba(255,77,109,0.2);
+  --blue: #4d9fff; --blue-bg: rgba(77,159,255,0.08); --blue-border: rgba(77,159,255,0.2);
+  --amber: #ffb84d; --amber-bg: rgba(255,184,77,0.08);
+  --text: #f2f2f7; --text2: rgba(242,242,247,0.55); --text3: rgba(242,242,247,0.28);
+  --radius: 16px; --radius-sm: 10px;
+}
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body { background:var(--bg); color:var(--text); font-family:'Plus Jakarta Sans',sans-serif; min-height:100vh; overflow-x:hidden; }
+body::before { content:''; position:fixed; inset:0; background: radial-gradient(ellipse 600px 400px at 10% 0%, rgba(0,229,160,0.04) 0%, transparent 70%), radial-gradient(ellipse 500px 500px at 90% 100%, rgba(77,159,255,0.04) 0%, transparent 70%); pointer-events:none; z-index:0; }
+::-webkit-scrollbar { width:5px; } ::-webkit-scrollbar-track { background:var(--bg); } ::-webkit-scrollbar-thumb { background:var(--bg4); border-radius:10px; }
+
+/* LAYOUT */
+.app { display:flex; min-height:100vh; position:relative; z-index:1; }
+
+/* SIDEBAR */
+.sidebar { width:260px; flex-shrink:0; background:var(--bg2); border-right:1px solid var(--border); display:flex; flex-direction:column; position:fixed; top:0; left:0; bottom:0; z-index:50; overflow-y:auto; }
+.sidebar-top { padding:28px 24px 20px; border-bottom:1px solid var(--border); }
+.logo { display:flex; align-items:center; gap:12px; margin-bottom:4px; }
+.logo-mark { width:36px; height:36px; background:linear-gradient(135deg,var(--green),#00b37a); border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:800; color:#0f0f13; flex-shrink:0; box-shadow:0 4px 16px rgba(0,229,160,0.25); }
+.logo-name { font-size:18px; font-weight:800; letter-spacing:1px; }
+.logo-tagline { font-size:11px; color:var(--text3); font-family:'JetBrains Mono',monospace; margin-top:6px; padding-left:48px; }
+.sidebar-balance { padding:20px 24px; border-bottom:1px solid var(--border); }
+.sb-label { font-size:10px; text-transform:uppercase; letter-spacing:1.5px; color:var(--text3); margin-bottom:6px; font-family:'JetBrains Mono',monospace; }
+.sb-value { font-size:28px; font-weight:700; letter-spacing:-1px; color:var(--green); transition:color 0.3s; }
+.sb-value.negative { color:var(--red); }
+.sidebar-nav { padding:16px 12px; flex:1; }
+.nav-group-label { font-size:10px; text-transform:uppercase; letter-spacing:1.5px; color:var(--text3); padding:12px 12px 6px; font-family:'JetBrains Mono',monospace; }
+.nav-item { display:flex; align-items:center; gap:12px; padding:11px 14px; border-radius:var(--radius-sm); cursor:pointer; font-size:14px; font-weight:500; color:var(--text2); background:none; border:none; width:100%; text-align:left; transition:all 0.18s ease; margin-bottom:2px; font-family:'Plus Jakarta Sans',sans-serif; }
+.nav-item:hover { background:var(--bg3); color:var(--text); }
+.nav-item.active { background:var(--green-bg); color:var(--green); border:1px solid var(--green-border); }
+.nav-item .ni-icon { font-size:16px; width:22px; text-align:center; flex-shrink:0; }
+.sidebar-footer { padding:16px 24px; border-top:1px solid var(--border); }
+.sidebar-date { font-size:11px; color:var(--text3); font-family:'JetBrains Mono',monospace; }
+
+/* CONTENT */
+.content { margin-left:260px; flex:1; min-height:100vh; }
+.topbar { position:sticky; top:0; z-index:40; background:rgba(15,15,19,0.85); backdrop-filter:blur(20px); border-bottom:1px solid var(--border); padding:0 40px; height:64px; display:flex; align-items:center; justify-content:space-between; }
+.topbar-title { font-size:15px; font-weight:600; }
+.topbar-meta { font-size:12px; color:var(--text3); font-family:'JetBrains Mono',monospace; }
+.page-wrap { padding:40px; max-width:1160px; }
+
+/* PAGES */
+.page { display:none; }
+.page.active { display:block; animation:fadeUp 0.35s cubic-bezier(0.16,1,0.3,1); }
+@keyframes fadeUp { from{opacity:0;transform:translateY(12px);} to{opacity:1;transform:translateY(0);} }
+
+/* PAGE HEADER */
+.ph { margin-bottom:32px; }
+.ph-title { font-size:32px; font-weight:800; letter-spacing:-1px; }
+.ph-title span { color:var(--green); }
+.ph-sub { font-size:13px; color:var(--text3); margin-top:6px; font-family:'JetBrains Mono',monospace; }
+
+/* STAT CARDS */
+.stats-row { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:32px; }
+.stat-card { background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius); padding:24px; transition:all 0.2s ease; }
+.stat-card:hover { border-color:var(--border2); transform:translateY(-2px); box-shadow:0 12px 40px rgba(0,0,0,0.3); }
+.sc-icon { width:40px; height:40px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:18px; margin-bottom:16px; }
+.sc-income .sc-icon { background:var(--green-bg); border:1px solid var(--green-border); }
+.sc-expense .sc-icon { background:var(--red-bg); border:1px solid var(--red-border); }
+.sc-balance .sc-icon { background:var(--blue-bg); border:1px solid var(--blue-border); }
+.sc-receipts .sc-icon { background:var(--amber-bg); border:1px solid rgba(255,184,77,0.2); }
+.sc-label { font-size:12px; color:var(--text3); font-weight:500; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.5px; }
+.sc-value { font-size:28px; font-weight:800; letter-spacing:-1px; line-height:1; }
+.sc-income .sc-value { color:var(--green); } .sc-expense .sc-value { color:var(--red); } .sc-balance .sc-value { color:var(--blue); } .sc-receipts .sc-value { color:var(--amber); }
+.sc-sub { font-size:11px; color:var(--text3); margin-top:8px; font-family:'JetBrains Mono',monospace; }
+.sparkline { display:flex; align-items:flex-end; gap:3px; height:28px; margin-top:12px; }
+.spark-bar { flex:1; border-radius:3px 3px 0 0; min-height:3px; }
+
+/* CARDS */
+.card { background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
+.card-head { padding:20px 24px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+.card-title { font-size:14px; font-weight:700; }
+.card-body { padding:24px; }
+
+/* DASH GRID */
+.dash-grid { display:grid; grid-template-columns:1.6fr 1fr; gap:20px; }
+.recent-item { display:flex; align-items:center; gap:16px; padding:16px 24px; border-bottom:1px solid var(--border); transition:background 0.15s; }
+.recent-item:last-child { border-bottom:none; }
+.recent-item:hover { background:var(--bg3); }
+.ri-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+.ri-info { flex:1; min-width:0; }
+.ri-desc { font-size:14px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ri-meta { font-size:11px; color:var(--text3); margin-top:2px; font-family:'JetBrains Mono',monospace; }
+.ri-amount { font-size:15px; font-weight:700; font-family:'JetBrains Mono',monospace; flex-shrink:0; }
+.cat-item { margin-bottom:18px; }
+.cat-top { display:flex; justify-content:space-between; margin-bottom:8px; }
+.cat-name { font-size:13px; font-weight:500; }
+.cat-amount { font-size:12px; color:var(--text3); font-family:'JetBrains Mono',monospace; }
+.cat-track { height:6px; background:var(--bg4); border-radius:99px; overflow:hidden; }
+.cat-fill { height:100%; background:linear-gradient(90deg,var(--green),#00b8ff); border-radius:99px; transition:width 0.6s cubic-bezier(0.16,1,0.3,1); }
+
+/* FORMS */
+.form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:16px; }
+.fg { display:flex; flex-direction:column; gap:8px; }
+.fg label { font-size:12px; font-weight:600; color:var(--text2); }
+input, select, textarea { background:var(--bg3); border:1px solid var(--border); color:var(--text); padding:11px 14px; border-radius:var(--radius-sm); font-family:'Plus Jakarta Sans',sans-serif; font-size:14px; outline:none; transition:all 0.18s ease; width:100%; }
+input:focus, select:focus, textarea:focus { border-color:var(--green); background:var(--bg4); box-shadow:0 0 0 3px rgba(0,229,160,0.08); }
+input::placeholder { color:var(--text3); }
+select { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23ffffff30' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; padding-right:36px; cursor:pointer; }
+select option { background:#1c1c24; }
+textarea { resize:vertical; min-height:80px; }
+
+/* BUTTONS */
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:11px 20px; border-radius:var(--radius-sm); font-family:'Plus Jakarta Sans',sans-serif; font-size:13px; font-weight:600; cursor:pointer; border:1px solid transparent; transition:all 0.18s ease; white-space:nowrap; }
+.btn-primary { background:var(--green); color:#0f0f13; border-color:var(--green); }
+.btn-primary:hover { background:#00ffb3; box-shadow:0 4px 20px rgba(0,229,160,0.25); transform:translateY(-1px); }
+.btn-secondary { background:var(--bg3); color:var(--text2); border-color:var(--border); }
+.btn-secondary:hover { background:var(--bg4); color:var(--text); border-color:var(--border2); }
+.btn-danger { background:var(--red-bg); color:var(--red); border-color:var(--red-border); }
+.btn-danger:hover { background:rgba(255,77,109,0.15); }
+.btn-confirm { background:var(--red); color:#fff; border-color:var(--red); }
+.btn-confirm:hover { background:#ff2050; }
+.btn-sm { padding:7px 14px; font-size:12px; }
+
+/* TABLE */
+.table-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; }
+th { text-align:left; padding:14px 20px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.8px; color:var(--text3); border-bottom:1px solid var(--border); white-space:nowrap; font-family:'JetBrains Mono',monospace; }
+td { padding:16px 20px; border-bottom:1px solid rgba(255,255,255,0.04); font-size:14px; transition:background 0.15s; }
+tr:last-child td { border-bottom:none; }
+tbody tr:hover td { background:var(--bg3); }
+.pill { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:99px; font-size:11px; font-weight:600; }
+.pill::before { content:''; width:5px; height:5px; border-radius:50%; background:currentColor; }
+.pill-income { background:var(--green-bg); color:var(--green); border:1px solid var(--green-border); }
+.pill-expense { background:var(--red-bg); color:var(--red); border:1px solid var(--red-border); }
+.amount-pos { color:var(--green); font-family:'JetBrains Mono',monospace; font-weight:600; }
+.amount-neg { color:var(--red); font-family:'JetBrains Mono',monospace; font-weight:600; }
+.text-mono { font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text2); }
+.icon-btn { background:none; border:1px solid transparent; color:var(--text3); width:32px; height:32px; border-radius:8px; cursor:pointer; font-size:14px; display:inline-flex; align-items:center; justify-content:center; transition:all 0.15s; }
+.icon-btn:hover { background:var(--red-bg); border-color:var(--red-border); color:var(--red); }
+
+/* EMPTY */
+.empty { padding:60px 24px; text-align:center; color:var(--text3); }
+.empty-icon { font-size:36px; margin-bottom:14px; opacity:0.4; }
+.empty-label { font-size:14px; font-weight:500; }
+.empty-sub { font-size:12px; margin-top:6px; font-family:'JetBrains Mono',monospace; }
+
+/* RECEIPT CARDS */
+.rec-card { background:var(--bg3); border:1px solid var(--border); border-radius:12px; padding:18px 20px; display:flex; align-items:center; gap:16px; margin-bottom:10px; transition:all 0.18s; }
+.rec-card:hover { border-color:var(--border2); background:var(--bg4); }
+.rec-icon { width:42px; height:42px; background:var(--amber-bg); border:1px solid rgba(255,184,77,0.2); border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; }
+.rec-info { flex:1; min-width:0; }
+.rec-merchant { font-size:14px; font-weight:600; }
+.rec-meta { font-size:11px; color:var(--text3); margin-top:3px; font-family:'JetBrains Mono',monospace; }
+.rec-notes { font-size:12px; color:var(--text2); margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rec-right { display:flex; flex-direction:column; align-items:flex-end; gap:8px; flex-shrink:0; }
+.rec-amount { font-size:17px; font-weight:700; color:var(--red); font-family:'JetBrains Mono',monospace; }
+
+/* UPLOAD */
+.upload-zone { border:2px dashed var(--border); border-radius:var(--radius); padding:40px 24px; text-align:center; cursor:pointer; transition:all 0.2s; background:rgba(255,255,255,0.01); }
+.upload-zone:hover { border-color:var(--green); background:var(--green-bg); }
+.upload-zone-icon { font-size:32px; margin-bottom:12px; }
+.upload-zone-label { font-size:14px; font-weight:600; margin-bottom:4px; }
+.upload-zone-sub { font-size:12px; color:var(--text3); font-family:'JetBrains Mono',monospace; }
+
+/* CALCULATOR */
+.calc-layout { display:grid; grid-template-columns:360px 1fr; gap:32px; }
+.calc-display { background:var(--bg3); border:1px solid var(--border); border-radius:var(--radius); padding:24px 20px 20px; margin-bottom:12px; text-align:right; min-height:110px; }
+.calc-expr { font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--text3); min-height:20px; margin-bottom:8px; word-break:break-all; }
+.calc-result { font-size:44px; font-weight:800; color:var(--text); letter-spacing:-2px; line-height:1; word-break:break-all; }
+.calc-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+.c-btn { background:var(--bg3); border:1px solid var(--border); color:var(--text); border-radius:var(--radius-sm); padding:18px; font-size:18px; font-weight:600; font-family:'Plus Jakarta Sans',sans-serif; cursor:pointer; transition:all 0.12s ease; text-align:center; }
+.c-btn:hover { background:var(--bg4); border-color:var(--border2); transform:scale(0.98); }
+.c-btn:active { transform:scale(0.94); }
+.c-btn.op { color:var(--blue); background:var(--blue-bg); border-color:var(--blue-border); }
+.c-btn.clr { color:var(--red); background:var(--red-bg); border-color:var(--red-border); }
+.c-btn.eq { background:var(--green); color:#0f0f13; border-color:var(--green); font-weight:800; }
+.c-btn.eq:hover { background:#00ffb3; box-shadow:0 4px 20px rgba(0,229,160,0.3); }
+.c-btn.span2 { grid-column:span 2; }
+
+/* UTIL CARDS */
+.util-card { background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius); padding:24px; margin-bottom:16px; }
+.util-result { background:var(--bg3); border:1px solid var(--border); border-left:3px solid var(--green); border-radius:0 var(--radius-sm) var(--radius-sm) 0; padding:16px 18px; margin-top:14px; font-family:'JetBrains Mono',monospace; font-size:12px; line-height:2.2; display:none; }
+.util-result .rv { font-size:17px; font-weight:700; color:var(--green); }
+.util-result .rv-neg { color:var(--red); }
+
+/* RECEIPT GENERATOR */
+.gen-layout { display:grid; grid-template-columns:1fr 400px; gap:32px; }
+.receipt-paper { background:#fff; color:#111; border-radius:12px; overflow:hidden; box-shadow:0 24px 80px rgba(0,0,0,0.5); font-family:'Plus Jakarta Sans',sans-serif; }
+.rp-header { background:#111; color:#fff; padding:28px 28px 24px; }
+.rp-biz-name { font-size:20px; font-weight:800; letter-spacing:-0.5px; margin-bottom:4px; }
+.rp-biz-sub { font-size:11px; opacity:0.5; font-family:'JetBrains Mono',monospace; }
+.rp-stamp { display:inline-block; margin-top:14px; background:#00e5a0; color:#111; font-family:'JetBrains Mono',monospace; font-size:9px; font-weight:700; letter-spacing:3px; text-transform:uppercase; padding:4px 10px; border-radius:4px; }
+.rp-meta { padding:18px 28px; border-bottom:1px solid #f0f0f0; display:grid; grid-template-columns:1fr 1fr; gap:12px; font-size:12px; }
+.rp-meta-item .rp-meta-label { font-size:10px; text-transform:uppercase; letter-spacing:1px; color:#aaa; margin-bottom:2px; font-family:'JetBrains Mono',monospace; }
+.rp-meta-item .rp-meta-val { font-weight:600; font-size:13px; }
+.rp-items { padding:18px 28px; border-bottom:1px solid #f0f0f0; }
+.rp-items-head { display:grid; grid-template-columns:2fr 1fr 1fr 1fr; font-size:10px; text-transform:uppercase; letter-spacing:1px; color:#aaa; padding-bottom:10px; border-bottom:1px solid #f0f0f0; margin-bottom:8px; font-family:'JetBrains Mono',monospace; }
+.rp-item-row { display:grid; grid-template-columns:2fr 1fr 1fr 1fr; padding:8px 0; font-size:13px; border-bottom:1px solid #f8f8f8; }
+.rp-totals { padding:18px 28px; border-bottom:1px solid #f0f0f0; }
+.rp-total-row { display:flex; justify-content:space-between; font-size:13px; padding:4px 0; color:#666; }
+.rp-total-row.grand { font-size:18px; font-weight:800; color:#111; padding-top:12px; margin-top:8px; border-top:2px solid #111; }
+.rp-footer { padding:20px 28px; background:#f8f8f8; text-align:center; font-size:12px; color:#888; font-family:'JetBrains Mono',monospace; }
+.li-row { display:grid; grid-template-columns:2fr 1fr 1fr auto; gap:8px; margin-bottom:8px; align-items:center; }
+
+/* SECTION HEAD */
+.section-head { display:flex; align-items:center; gap:12px; margin-bottom:16px; margin-top:32px; }
+.section-head:first-child { margin-top:0; }
+.sh-title { font-size:13px; font-weight:700; white-space:nowrap; }
+.sh-line { flex:1; height:1px; background:var(--border); }
+
+/* FILTER */
+.filter-row { display:flex; gap:10px; margin-bottom:20px; flex-wrap:wrap; }
+.filter-row input, .filter-row select { max-width:200px; width:auto; flex:1; }
+
+/* MODAL */
+.modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.7); backdrop-filter:blur(8px); z-index:200; display:flex; align-items:center; justify-content:center; opacity:0; pointer-events:none; transition:opacity 0.25s ease; }
+.modal-overlay.open { opacity:1; pointer-events:all; }
+.modal { background:var(--bg2); border:1px solid var(--border2); border-radius:20px; padding:32px; width:100%; max-width:380px; box-shadow:0 32px 80px rgba(0,0,0,0.6); transform:scale(0.92) translateY(12px); transition:transform 0.3s cubic-bezier(0.16,1,0.3,1); }
+.modal-overlay.open .modal { transform:scale(1) translateY(0); }
+.modal-icon { width:52px; height:52px; background:var(--red-bg); border:1px solid var(--red-border); border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:22px; margin-bottom:20px; }
+.modal-title { font-size:18px; font-weight:800; margin-bottom:8px; letter-spacing:-0.4px; }
+.modal-body { font-size:14px; color:var(--text2); line-height:1.6; }
+.modal-receipt-preview { background:var(--bg3); border:1px solid var(--border); border-radius:10px; padding:14px 16px; margin:16px 0 24px; display:flex; align-items:center; gap:12px; }
+.mrp-icon { font-size:20px; flex-shrink:0; }
+.mrp-info { flex:1; min-width:0; }
+.mrp-merchant { font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mrp-amount { font-size:12px; color:var(--red); font-family:'JetBrains Mono',monospace; margin-top:3px; }
+.modal-actions { display:flex; gap:10px; }
+.modal-actions .btn { flex:1; }
+
+/* TOAST */
+.toast { position:fixed; bottom:32px; left:50%; transform:translateX(-50%) translateY(16px); background:var(--bg4); border:1px solid var(--border2); border-radius:12px; padding:12px 24px; font-size:13px; font-weight:500; color:var(--text); z-index:999; opacity:0; transition:all 0.35s cubic-bezier(0.16,1,0.3,1); backdrop-filter:blur(20px); box-shadow:0 8px 32px rgba(0,0,0,0.4); white-space:nowrap; }
+
+/* RESPONSIVE */
+@media (max-width:1100px) { .stats-row{grid-template-columns:repeat(2,1fr);} .dash-grid,.calc-layout,.gen-layout{grid-template-columns:1fr;} }
+@media (max-width:800px) { .sidebar{display:none;} .content{margin-left:0;} .page-wrap,.topbar{padding:20px;} }
+</style>
+</head>
+<body>
+<div class="app">
+
+<aside class="sidebar">
+  <div class="sidebar-top">
+    <div class="logo"><div class="logo-mark">L</div><div class="logo-name">LEDGER</div></div>
+    <div class="logo-tagline">Personal Finance OS</div>
+  </div>
+  <div class="sidebar-balance">
+    <div class="sb-label">Net Balance</div>
+    <div class="sb-value" id="sb-net">$0.00</div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-group-label">Menu</div>
+    <button class="nav-item active" onclick="showPage('dashboard',this)"><span class="ni-icon">⊞</span> Dashboard</button>
+    <button class="nav-item" onclick="showPage('transactions',this)"><span class="ni-icon">↔</span> Transactions</button>
+    <button class="nav-item" onclick="showPage('receipts',this)"><span class="ni-icon">◱</span> Receipts</button>
+    <div class="nav-group-label">Tools</div>
+    <button class="nav-item" onclick="showPage('calculator',this)"><span class="ni-icon">⊟</span> Calculator</button>
+    <button class="nav-item" onclick="showPage('generator',this)"><span class="ni-icon">✦</span> Receipt Gen</button>
+  </nav>
+  <div class="sidebar-footer"><div class="sidebar-date" id="sidebar-date"></div></div>
+</aside>
+
+<div class="content">
+  <div class="topbar">
+    <div class="topbar-title" id="topbar-title">Dashboard</div>
+    <div class="topbar-meta" id="topbar-meta"></div>
+  </div>
+  <div class="page-wrap">
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div class="ph"><div class="ph-title">Good to see you, <span>boss</span> 👋</div><div class="ph-sub">Here's your financial overview</div></div>
+      <div class="stats-row">
+        <div class="stat-card sc-income"><div class="sc-icon">↑</div><div class="sc-label">Total Income</div><div class="sc-value" id="stat-income">$0.00</div><div class="sc-sub" id="stat-income-ct">0 entries</div><div class="sparkline" id="spark-income"></div></div>
+        <div class="stat-card sc-expense"><div class="sc-icon">↓</div><div class="sc-label">Total Expenses</div><div class="sc-value" id="stat-expense">$0.00</div><div class="sc-sub" id="stat-expense-ct">0 entries</div><div class="sparkline" id="spark-expense"></div></div>
+        <div class="stat-card sc-balance"><div class="sc-icon">◎</div><div class="sc-label">Net Balance</div><div class="sc-value" id="stat-balance">$0.00</div><div class="sc-sub">income − expenses</div></div>
+        <div class="stat-card sc-receipts"><div class="sc-icon">◱</div><div class="sc-label">Receipts Saved</div><div class="sc-value" id="stat-receipts">0</div><div class="sc-sub">archived documents</div></div>
+      </div>
+      <div class="dash-grid">
+        <div class="card">
+          <div class="card-head"><div class="card-title">Recent Activity</div><button class="btn btn-secondary btn-sm" onclick="showPage('transactions',document.querySelectorAll('.nav-item')[1])">View all →</button></div>
+          <div id="recent-list"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div class="card-title">Spending Breakdown</div></div>
+          <div class="card-body" id="cat-breakdown"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TRANSACTIONS -->
+    <div class="page" id="page-transactions">
+      <div class="ph"><div class="ph-title">Transaction <span>Ledger</span></div><div class="ph-sub">Track every dollar in and out</div></div>
+      <div class="card" style="margin-bottom:24px;">
+        <div class="card-head"><div class="card-title">+ New Entry</div></div>
+        <div class="card-body">
+          <div class="form-grid">
+            <div class="fg"><label>Description</label><input type="text" id="t-desc" placeholder="e.g. Client Invoice"></div>
+            <div class="fg"><label>Amount ($)</label><input type="number" id="t-amount" placeholder="0.00" min="0" step="0.01"></div>
+            <div class="fg"><label>Type</label><select id="t-type"><option value="income">Income</option><option value="expense">Expense</option></select></div>
+            <div class="fg"><label>Category</label><select id="t-category"><option>Salary</option><option>Sales</option><option>Freelance</option><option>Investment</option><option>Food &amp; Dining</option><option>Office Supplies</option><option>Utilities</option><option>Marketing</option><option>Software</option><option>Travel</option><option>Equipment</option><option>Rent</option><option>Other</option></select></div>
+            <div class="fg"><label>Date</label><input type="date" id="t-date"></div>
+            <div class="fg" style="justify-content:flex-end;"><label>&nbsp;</label><button class="btn btn-primary" onclick="addTransaction()">+ Add</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="filter-row">
+        <select id="filter-type" onchange="renderTable()"><option value="">All Types</option><option value="income">Income</option><option value="expense">Expense</option></select>
+        <select id="filter-cat" onchange="renderTable()"><option value="">All Categories</option></select>
+        <input type="text" id="filter-search" placeholder="Search…" oninput="renderTable()" style="max-width:260px;">
+      </div>
+      <div class="card">
+        <div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Type</th><th>Amount</th><th></th></tr></thead><tbody id="tx-tbody"></tbody></table></div>
+        <div id="tx-empty" class="empty" style="display:none;"><div class="empty-icon">↔</div><div class="empty-label">No transactions yet</div><div class="empty-sub">Add your first entry above</div></div>
+      </div>
+    </div>
+
+    <!-- RECEIPTS -->
+    <div class="page" id="page-receipts">
+      <div class="ph"><div class="ph-title">Receipt <span>Archive</span></div><div class="ph-sub">Upload and track all your receipts</div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:28px;">
+        <div>
+          <div class="section-head"><div class="sh-title">Upload File</div><div class="sh-line"></div></div>
+          <div class="upload-zone" onclick="document.getElementById('r-file').click()" style="margin-bottom:24px;">
+            <div class="upload-zone-icon">📎</div>
+            <div class="upload-zone-label">Click to upload receipt</div>
+            <div class="upload-zone-sub">JPG · PNG · PDF supported</div>
+            <input type="file" id="r-file" accept="image/*,.pdf" style="display:none" onchange="handleUpload(event)">
+          </div>
+          <div class="section-head"><div class="sh-title">Log Manually</div><div class="sh-line"></div></div>
+          <div class="card"><div class="card-body">
+            <div class="form-grid" style="margin-bottom:14px;">
+              <div class="fg"><label>Merchant</label><input type="text" id="r-merchant" placeholder="e.g. Amazon"></div>
+              <div class="fg"><label>Amount ($)</label><input type="number" id="r-amount" placeholder="0.00" step="0.01"></div>
+              <div class="fg"><label>Date</label><input type="date" id="r-date"></div>
+              <div class="fg"><label>Category</label><select id="r-category"><option>Office Supplies</option><option>Food &amp; Dining</option><option>Travel</option><option>Equipment</option><option>Software</option><option>Marketing</option><option>Utilities</option><option>Other</option></select></div>
+            </div>
+            <div class="fg" style="margin-bottom:16px;"><label>Notes</label><textarea id="r-notes" placeholder="Optional notes…"></textarea></div>
+            <button class="btn btn-primary" onclick="addReceipt()">Save Receipt</button>
+          </div></div>
+        </div>
+        <div>
+          <div class="section-head"><div class="sh-title">Saved Receipts</div><div class="sh-line"></div></div>
+          <div id="receipts-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CALCULATOR -->
+    <div class="page" id="page-calculator">
+      <div class="ph"><div class="ph-title">Finance <span>Calculator</span></div><div class="ph-sub">Math tools for business &amp; personal finance</div></div>
+      <div class="calc-layout">
+        <div>
+          <div class="section-head"><div class="sh-title">Calculator</div><div class="sh-line"></div></div>
+          <div class="calc-display"><div class="calc-expr" id="calc-expr">&nbsp;</div><div class="calc-result" id="calc-result">0</div></div>
+          <div class="calc-grid">
+            <button class="c-btn clr" onclick="cClear()">AC</button><button class="c-btn clr" onclick="cDel()">⌫</button><button class="c-btn op" onclick="cIn('%')">%</button><button class="c-btn op" onclick="cIn('/')">÷</button>
+            <button class="c-btn" onclick="cIn('7')">7</button><button class="c-btn" onclick="cIn('8')">8</button><button class="c-btn" onclick="cIn('9')">9</button><button class="c-btn op" onclick="cIn('*')">×</button>
+            <button class="c-btn" onclick="cIn('4')">4</button><button class="c-btn" onclick="cIn('5')">5</button><button class="c-btn" onclick="cIn('6')">6</button><button class="c-btn op" onclick="cIn('-')">−</button>
+            <button class="c-btn" onclick="cIn('1')">1</button><button class="c-btn" onclick="cIn('2')">2</button><button class="c-btn" onclick="cIn('3')">3</button><button class="c-btn op" onclick="cIn('+')">+</button>
+            <button class="c-btn span2" onclick="cIn('0')">0</button><button class="c-btn" onclick="cIn('.')">.</button><button class="c-btn eq" onclick="cEq()">=</button>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:12px;">
+            <button class="btn btn-secondary btn-sm" style="flex:1;" onclick="saveCalc('expense')">→ Save as Expense</button>
+            <button class="btn btn-secondary btn-sm" style="flex:1;" onclick="saveCalc('income')">→ Save as Income</button>
+          </div>
+        </div>
+        <div>
+          <div class="section-head"><div class="sh-title">Split Calculator</div><div class="sh-line"></div></div>
+          <div class="util-card"><div class="form-grid" style="grid-template-columns:1fr 1fr 1fr;"><div class="fg"><label>Total ($)</label><input type="number" id="s-total" placeholder="1500" oninput="calcSplit()"></div><div class="fg"><label>Splits</label><input type="number" id="s-count" placeholder="4" min="1" oninput="calcSplit()"></div><div class="fg"><label>Tax %</label><input type="number" id="s-tax" placeholder="8.5" step="0.1" oninput="calcSplit()"></div></div><div class="util-result" id="split-res"></div></div>
+          <div class="section-head"><div class="sh-title">Profit Margin</div><div class="sh-line"></div></div>
+          <div class="util-card"><div class="form-grid" style="grid-template-columns:1fr 1fr;"><div class="fg"><label>Revenue ($)</label><input type="number" id="pm-rev" placeholder="10000" oninput="calcMargin()"></div><div class="fg"><label>Cost ($)</label><input type="number" id="pm-cost" placeholder="7000" oninput="calcMargin()"></div></div><div class="util-result" id="margin-res"></div></div>
+          <div class="section-head"><div class="sh-title">Break-Even</div><div class="sh-line"></div></div>
+          <div class="util-card"><div class="form-grid" style="grid-template-columns:1fr 1fr 1fr;"><div class="fg"><label>Fixed Costs ($)</label><input type="number" id="be-fixed" placeholder="5000" oninput="calcBE()"></div><div class="fg"><label>Sale Price ($)</label><input type="number" id="be-price" placeholder="25" oninput="calcBE()"></div><div class="fg"><label>Variable Cost ($)</label><input type="number" id="be-var" placeholder="10" oninput="calcBE()"></div></div><div class="util-result" id="be-res"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RECEIPT GENERATOR -->
+    <div class="page" id="page-generator">
+      <div class="ph"><div class="ph-title">Receipt <span>Generator</span></div><div class="ph-sub">Create professional receipts for your business</div></div>
+      <div class="gen-layout">
+        <div>
+          <div class="section-head"><div class="sh-title">Business Info</div><div class="sh-line"></div></div>
+          <div class="card" style="margin-bottom:20px;"><div class="card-body">
+            <div class="form-grid" style="margin-bottom:14px;">
+              <div class="fg"><label>Business Name</label><input type="text" id="g-biz" placeholder="Acme Inc." oninput="prevUpdate()"></div>
+              <div class="fg"><label>Receipt #</label><input type="text" id="g-num" placeholder="REC-001" oninput="prevUpdate()"></div>
+              <div class="fg"><label>Address</label><input type="text" id="g-addr" placeholder="123 Main St" oninput="prevUpdate()"></div>
+              <div class="fg"><label>Contact</label><input type="text" id="g-contact" placeholder="hello@acme.com" oninput="prevUpdate()"></div>
+              <div class="fg"><label>Customer Name</label><input type="text" id="g-cust" placeholder="Jane Doe" oninput="prevUpdate()"></div>
+              <div class="fg"><label>Date</label><input type="date" id="g-date" oninput="prevUpdate()"></div>
+            </div>
+            <div class="form-grid" style="grid-template-columns:1fr 2fr;">
+              <div class="fg"><label>Tax %</label><input type="number" id="g-tax" value="0" step="0.1" oninput="prevUpdate()"></div>
+              <div class="fg"><label>Footer Message</label><input type="text" id="g-footer" placeholder="Thank you for your business!" oninput="prevUpdate()"></div>
+            </div>
+          </div></div>
+          <div class="section-head"><div class="sh-title">Line Items</div><div class="sh-line"></div></div>
+          <div id="line-items" style="margin-bottom:12px;"></div>
+          <button class="btn btn-secondary" onclick="addLine()" style="margin-bottom:24px;">+ Add Item</button>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button class="btn btn-primary" onclick="printGen()">🖨 Print / PDF</button>
+            <button class="btn btn-secondary" onclick="saveGenRec()">Save to Archive</button>
+          </div>
+        </div>
+        <div>
+          <div class="section-head"><div class="sh-title">Live Preview</div><div class="sh-line"></div></div>
+          <div class="receipt-paper" id="receipt-preview">
+            <div class="rp-header"><div class="rp-biz-name" id="prev-biz">YOUR BUSINESS</div><div class="rp-biz-sub" id="prev-addr-contact"></div><div class="rp-stamp">LEDGER</div></div>
+            <div class="rp-meta">
+              <div class="rp-meta-item"><div class="rp-meta-label">Receipt No.</div><div class="rp-meta-val" id="prev-num">REC-001</div></div>
+              <div class="rp-meta-item"><div class="rp-meta-label">Date</div><div class="rp-meta-val" id="prev-date">—</div></div>
+              <div class="rp-meta-item" style="grid-column:span 2;"><div class="rp-meta-label">Customer</div><div class="rp-meta-val" id="prev-cust">—</div></div>
+            </div>
+            <div class="rp-items"><div class="rp-items-head"><span>Item</span><span>Qty</span><span>Price</span><span style="text-align:right">Total</span></div><div id="prev-items"></div></div>
+            <div class="rp-totals">
+              <div class="rp-total-row"><span>Subtotal</span><span id="prev-sub">$0.00</span></div>
+              <div class="rp-total-row"><span id="prev-tax-label">Tax (0%)</span><span id="prev-tax">$0.00</span></div>
+              <div class="rp-total-row grand"><span>TOTAL</span><span id="prev-grand">$0.00</span></div>
+            </div>
+            <div class="rp-footer" id="prev-footer">Thank you for your business!</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</div>
+
+<!-- CONFIRM DELETE MODAL -->
+<div class="modal-overlay" id="confirm-modal">
+  <div class="modal">
+    <div class="modal-icon">🗑️</div>
+    <div class="modal-title">Delete this receipt?</div>
+    <div class="modal-body">This cannot be undone. The receipt will be permanently removed from your archive.</div>
+    <div class="modal-receipt-preview">
+      <div class="mrp-icon">🧾</div>
+      <div class="mrp-info">
+        <div class="mrp-merchant" id="modal-merchant">—</div>
+        <div class="mrp-amount" id="modal-amount">—</div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-confirm" onclick="confirmDelete()">Yes, Delete</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── DATA
+let TX = JSON.parse(localStorage.getItem('lg_tx') || '[]');
+let RECS = JSON.parse(localStorage.getItem('lg_rec') || '[]');
+let lineItems = [];
+let pendingDeleteId = null;
+
+function save() {
+  localStorage.setItem('lg_tx', JSON.stringify(TX));
+  localStorage.setItem('lg_rec', JSON.stringify(RECS));
+}
+
+// ── INIT
+function init() {
+  const today = new Date().toISOString().split('T')[0];
+  ['t-date','r-date','g-date'].forEach(id => { document.getElementById(id).value = today; });
+
+  function tick() {
+    const d = new Date();
+    document.getElementById('sidebar-date').textContent = d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+    document.getElementById('topbar-meta').textContent = d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+  }
+  tick(); setInterval(tick, 10000);
+
+  lineItems = [{desc:'',qty:1,price:0}];
+  renderLines();
+  updateDash(); renderTable(); renderReceipts(); fillCatFilter(); prevUpdate();
+
+  document.getElementById('confirm-modal').addEventListener('click', function(e) {
+    if (e.target === this) closeModal();
+  });
+}
+
+// ── NAVIGATION
+const pageTitles = {dashboard:'Dashboard',transactions:'Transactions',receipts:'Receipts',calculator:'Calculator',generator:'Receipt Generator'};
+function showPage(id, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  if (btn) btn.classList.add('active');
+  document.getElementById('topbar-title').textContent = pageTitles[id]||id;
+  if (id==='dashboard') updateDash();
+}
+
+// ── DASHBOARD
+function updateDash() {
+  const inc = TX.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
+  const exp = TX.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+  const bal = inc - exp;
+  document.getElementById('stat-income').textContent = fmt(inc);
+  document.getElementById('stat-expense').textContent = fmt(exp);
+  document.getElementById('stat-income-ct').textContent = TX.filter(t=>t.type==='income').length+' entries';
+  document.getElementById('stat-expense-ct').textContent = TX.filter(t=>t.type==='expense').length+' entries';
+  document.getElementById('stat-receipts').textContent = RECS.length;
+  const balEl = document.getElementById('stat-balance');
+  balEl.textContent = fmt(bal); balEl.style.color = bal>=0?'var(--blue)':'var(--red)';
+  const sbNet = document.getElementById('sb-net');
+  sbNet.textContent = fmt(bal); sbNet.className = 'sb-value'+(bal<0?' negative':'');
+  renderSpark('spark-income', TX.filter(t=>t.type==='income').slice(-8), 'var(--green)');
+  renderSpark('spark-expense', TX.filter(t=>t.type==='expense').slice(-8), 'var(--red)');
+  const recent = [...TX].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,7);
+  document.getElementById('recent-list').innerHTML = recent.length ? recent.map(t=>`
+    <div class="recent-item">
+      <div class="ri-dot" style="background:${t.type==='income'?'var(--green)':'var(--red)'};box-shadow:0 0 6px ${t.type==='income'?'var(--green)':'var(--red)'}"></div>
+      <div class="ri-info"><div class="ri-desc">${t.desc}</div><div class="ri-meta">${t.date} · ${t.category}</div></div>
+      <div class="ri-amount ${t.type==='income'?'amount-pos':'amount-neg'}">${t.type==='income'?'+':'-'}${fmt(t.amount)}</div>
+    </div>`).join('') : '<div class="empty"><div class="empty-icon">↔</div><div class="empty-label">No transactions yet</div></div>';
+  const cats = {};
+  TX.filter(t=>t.type==='expense').forEach(t=>{ cats[t.category]=(cats[t.category]||0)+t.amount; });
+  const sorted = Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  const maxV = sorted[0]?.[1]||1;
+  document.getElementById('cat-breakdown').innerHTML = sorted.length ? sorted.map(([cat,val])=>`
+    <div class="cat-item">
+      <div class="cat-top"><div class="cat-name">${cat}</div><div class="cat-amount">${fmt(val)}</div></div>
+      <div class="cat-track"><div class="cat-fill" style="width:${(val/maxV*100).toFixed(1)}%"></div></div>
+    </div>`).join('') : '<div class="empty" style="padding:20px 0;"><div class="empty-icon" style="font-size:20px;">◱</div><div class="empty-label" style="font-size:12px;">No expenses yet</div></div>';
+}
+
+function renderSpark(id, data, color) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (!data.length) { el.innerHTML=''; return; }
+  const max = Math.max(...data.map(t=>t.amount));
+  el.innerHTML = data.map(t=>`<div class="spark-bar" style="height:${Math.max(3,(t.amount/max*28)).toFixed(0)}px;background:${color};opacity:0.5;"></div>`).join('');
+}
+
+// ── TRANSACTIONS
+function addTransaction() {
+  const desc = document.getElementById('t-desc').value.trim();
+  const amount = parseFloat(document.getElementById('t-amount').value);
+  const type = document.getElementById('t-type').value;
+  const category = document.getElementById('t-category').value;
+  const date = document.getElementById('t-date').value;
+  if (!desc||isNaN(amount)||amount<=0||!date) { toast('⚠ Please fill in all fields'); return; }
+  TX.push({id:Date.now(),desc,amount,type,category,date});
+  save(); fillCatFilter(); renderTable(); updateDash();
+  document.getElementById('t-desc').value = '';
+  document.getElementById('t-amount').value = '';
+  toast('✓ Transaction added');
+}
+
+function deleteTx(id) { TX=TX.filter(t=>t.id!==id); save(); renderTable(); updateDash(); }
+
+function renderTable() {
+  const ft=document.getElementById('filter-type').value;
+  const fc=document.getElementById('filter-cat').value;
+  const fs=document.getElementById('filter-search').value.toLowerCase();
+  const data=TX.filter(t=>{
+    if(ft&&t.type!==ft)return false; if(fc&&t.category!==fc)return false;
+    if(fs&&!t.desc.toLowerCase().includes(fs)&&!t.category.toLowerCase().includes(fs))return false; return true;
+  }).sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const tbody=document.getElementById('tx-tbody'); const empty=document.getElementById('tx-empty');
+  if(!data.length){tbody.innerHTML='';empty.style.display='block';return;}
+  empty.style.display='none';
+  tbody.innerHTML=data.map(t=>`<tr><td class="text-mono">${t.date}</td><td style="font-weight:500;">${t.desc}</td><td style="color:var(--text3);font-size:13px;">${t.category}</td><td><span class="pill pill-${t.type}">${t.type}</span></td><td class="${t.type==='income'?'amount-pos':'amount-neg'}">${t.type==='income'?'+':'-'}${fmt(t.amount)}</td><td><button class="icon-btn" onclick="deleteTx(${t.id})">✕</button></td></tr>`).join('');
+}
+
+function fillCatFilter() {
+  const cats=[...new Set(TX.map(t=>t.category))];
+  const sel=document.getElementById('filter-cat'); const val=sel.value;
+  sel.innerHTML='<option value="">All Categories</option>'+cats.map(c=>`<option value="${c}">${c}</option>`).join('');
+  sel.value=val;
+}
+
+// ── RECEIPTS
+function addReceipt(data=null) {
+  let merchant,amount,date,category,notes,file;
+  if(data){({merchant,amount,date,category,notes,file}=data);}
+  else {
+    merchant=document.getElementById('r-merchant').value.trim();
+    amount=parseFloat(document.getElementById('r-amount').value);
+    date=document.getElementById('r-date').value;
+    category=document.getElementById('r-category').value;
+    notes=document.getElementById('r-notes').value.trim();
+    file=null;
+  }
+  if(!merchant||isNaN(amount)||amount<=0||!date){toast('⚠ Fill in merchant, amount and date');return;}
+  RECS.push({id:Date.now(),merchant,amount,date,category,notes,file});
+  save(); renderReceipts(); updateDash();
+  if(!data){
+    document.getElementById('r-merchant').value='';
+    document.getElementById('r-amount').value='';
+    document.getElementById('r-notes').value='';
+    toast('✓ Receipt saved');
+  }
+}
+
+function renderReceipts() {
+  const el=document.getElementById('receipts-list');
+  if(!RECS.length){el.innerHTML='<div class="empty"><div class="empty-icon">◱</div><div class="empty-label">No receipts yet</div><div class="empty-sub">Upload or log one to get started</div></div>';return;}
+  el.innerHTML=[...RECS].sort((a,b)=>new Date(b.date)-new Date(a.date)).map(r=>`
+    <div class="rec-card">
+      <div class="rec-icon">🧾</div>
+      <div class="rec-info">
+        <div class="rec-merchant">${r.merchant}</div>
+        <div class="rec-meta">${r.date} · ${r.category}</div>
+        ${r.notes?`<div class="rec-notes">${r.notes}</div>`:''}
+        ${r.file?`<div class="rec-meta" style="color:var(--blue);">📎 ${r.file}</div>`:''}
+      </div>
+      <div class="rec-right">
+        <div class="rec-amount">${fmt(r.amount)}</div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-secondary btn-sm" onclick="printReceiptById(${r.id})">🖨 Print</button>
+          <button class="btn btn-danger btn-sm" onclick="promptDelete(${r.id})">Remove</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function handleUpload(e) {
+  const f=e.target.files[0]; if(!f)return;
+  document.getElementById('r-merchant').value=f.name.replace(/\.[^.]+$/,'');
+  toast('📎 File selected — add amount & date, then save');
+}
+
+// ── PRINT INDIVIDUAL RECEIPT
+function printReceiptById(id) {
+  const r=RECS.find(rec=>rec.id===id); if(!r)return;
+  const w=window.open('','_blank');
+  w.document.write(`<!DOCTYPE html><html><head><title>Receipt</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Plus Jakarta Sans',sans-serif;background:#f4f4f8;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:40px;}.wrap{background:#fff;border-radius:12px;overflow:hidden;max-width:420px;width:100%;box-shadow:0 8px 40px rgba(0,0,0,0.12);}.hd{background:#111;color:#fff;padding:28px 28px 24px;}.bname{font-size:22px;font-weight:800;margin-bottom:4px;}.bsub{font-size:11px;opacity:0.45;font-family:'JetBrains Mono',monospace;}.stamp{display:inline-block;margin-top:14px;background:#00e5a0;color:#111;font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:3px;text-transform:uppercase;padding:4px 10px;border-radius:4px;}.meta{padding:20px 28px;border-bottom:1px solid #f0f0f0;display:grid;grid-template-columns:1fr 1fr;gap:14px;}.ml{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#aaa;margin-bottom:3px;font-family:'JetBrains Mono',monospace;}.mv{font-weight:700;font-size:14px;}.totals{padding:20px 28px;border-bottom:1px solid #f0f0f0;}.tr{display:flex;justify-content:space-between;font-size:13px;padding:4px 0;color:#666;}.tr.grand{font-size:20px;font-weight:800;color:#111;padding-top:12px;margin-top:8px;border-top:2px solid #111;}.ft{padding:18px 28px;background:#f8f8f8;text-align:center;font-size:12px;color:#999;font-family:'JetBrains Mono',monospace;}@media print{body{background:#fff;padding:0;}.wrap{box-shadow:none;border-radius:0;max-width:100%;}}</style>
+  </head><body><div class="wrap">
+  <div class="hd"><div class="bname">${r.merchant}</div><div class="bsub">${r.category}</div><div class="stamp">LEDGER</div></div>
+  <div class="meta">
+    <div><div class="ml">Date</div><div class="mv">${r.date}</div></div>
+    <div><div class="ml">Category</div><div class="mv">${r.category}</div></div>
+    ${r.notes?`<div style="grid-column:span 2"><div class="ml">Notes</div><div class="mv" style="font-weight:500;font-size:13px;">${r.notes}</div></div>`:''}
+  </div>
+  <div class="totals"><div class="tr grand"><span>TOTAL</span><span>$${(parseFloat(r.amount)||0).toFixed(2)}</span></div></div>
+  <div class="ft">Printed via LEDGER · ${new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'})}</div>
+  </div><script>window.onload=()=>setTimeout(()=>window.print(),400);<\/script></body></html>`);
+  w.document.close();
+}
+
+// ── DELETE MODAL
+function promptDelete(id) {
+  const r=RECS.find(rec=>rec.id===id); if(!r)return;
+  pendingDeleteId=id;
+  document.getElementById('modal-merchant').textContent=r.merchant;
+  document.getElementById('modal-amount').textContent=fmt(r.amount)+' · '+r.date;
+  document.getElementById('confirm-modal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('confirm-modal').classList.remove('open');
+  pendingDeleteId=null;
+}
+
+function confirmDelete() {
+  if(pendingDeleteId===null)return;
+  RECS=RECS.filter(r=>r.id!==pendingDeleteId);
+  save(); renderReceipts(); updateDash();
+  closeModal(); toast('🗑 Receipt deleted');
+}
+
+// ── CALCULATOR
+let cExpr='';
+function cIn(v){const ops=['+','-','*','/','%'];if(ops.includes(v)&&ops.includes(cExpr.slice(-1)))cExpr=cExpr.slice(0,-1);cExpr+=v;cDraw();}
+function cClear(){cExpr='';document.getElementById('calc-expr').innerHTML='&nbsp;';document.getElementById('calc-result').textContent='0';}
+function cDel(){cExpr=cExpr.slice(0,-1);cDraw();}
+function cEq(){
+  if(!cExpr)return;
+  try{const e=cExpr.replace(/(\d+\.?\d*)%/g,(m,n)=>parseFloat(n)/100);const r=Function('"use strict";return('+e+')')();document.getElementById('calc-expr').textContent=cExpr+' =';document.getElementById('calc-result').textContent=parseFloat(r.toFixed(10)).toString();cExpr=r.toString();}
+  catch{document.getElementById('calc-result').textContent='Error';cExpr='';}
+}
+function cDraw(){
+  document.getElementById('calc-expr').textContent=cExpr||'\u00a0';
+  try{const e=cExpr.replace(/(\d+\.?\d*)%/g,(m,n)=>parseFloat(n)/100);const r=Function('"use strict";return('+e+')')();if(isFinite(r))document.getElementById('calc-result').textContent=parseFloat(r.toFixed(10)).toString();}catch{}
+}
+function saveCalc(type){
+  const val=parseFloat(document.getElementById('calc-result').textContent);
+  if(isNaN(val)||val<=0){toast('⚠ No valid amount to save');return;}
+  const desc=prompt('Description for this '+type+':')||'Calculator '+type;
+  TX.push({id:Date.now(),desc,amount:val,type,category:'Other',date:new Date().toISOString().split('T')[0]});
+  save();toast('✓ Saved as '+type+': '+fmt(val));updateDash();
+}
+function calcSplit(){
+  const total=parseFloat(document.getElementById('s-total').value),count=parseInt(document.getElementById('s-count').value),tax=parseFloat(document.getElementById('s-tax').value)||0;
+  const el=document.getElementById('split-res');
+  if(isNaN(total)||isNaN(count)||count<1){el.style.display='none';return;}
+  const taxAmt=total*(tax/100),grand=total+taxAmt;
+  el.style.display='block';el.innerHTML=`Subtotal <span class="rv">${fmt(total)}</span><br>Tax ${tax}% <span class="rv">${fmt(taxAmt)}</span><br>Total <span class="rv">${fmt(grand)}</span><br>Per split <span class="rv" style="color:var(--green)">${fmt(grand/count)}</span>`;
+}
+function calcMargin(){
+  const rev=parseFloat(document.getElementById('pm-rev').value),cost=parseFloat(document.getElementById('pm-cost').value);
+  const el=document.getElementById('margin-res');
+  if(isNaN(rev)||isNaN(cost)){el.style.display='none';return;}
+  const profit=rev-cost,margin=rev?(profit/rev*100):0;
+  el.style.display='block';el.innerHTML=`Profit <span class="rv ${profit<0?'rv-neg':''}">${fmt(profit)}</span><br>Margin <span class="rv">${margin.toFixed(2)}%</span><br>Markup <span class="rv">${cost?(profit/cost*100).toFixed(2):0}%</span>`;
+}
+function calcBE(){
+  const fixed=parseFloat(document.getElementById('be-fixed').value),price=parseFloat(document.getElementById('be-price').value),varC=parseFloat(document.getElementById('be-var').value);
+  const el=document.getElementById('be-res');
+  if(isNaN(fixed)||isNaN(price)||isNaN(varC)){el.style.display='none';return;}
+  const cm=price-varC;
+  if(cm<=0){el.style.display='block';el.innerHTML='Contribution margin must be > 0';return;}
+  const units=Math.ceil(fixed/cm);
+  el.style.display='block';el.innerHTML=`Margin/unit <span class="rv">${fmt(cm)}</span><br>Break-even units <span class="rv">${units.toLocaleString()}</span><br>Revenue needed <span class="rv" style="color:var(--green)">${fmt(units*price)}</span>`;
+}
+
+// ── RECEIPT GENERATOR
+function renderLines(){
+  document.getElementById('line-items').innerHTML=lineItems.map((item,i)=>`
+    <div class="li-row">
+      <input type="text" placeholder="Item description" value="${item.desc}" oninput="lineItems[${i}].desc=this.value;prevUpdate()">
+      <input type="number" placeholder="Qty" value="${item.qty}" min="1" style="text-align:center;" oninput="lineItems[${i}].qty=parseFloat(this.value)||1;prevUpdate()">
+      <input type="number" placeholder="$0.00" step="0.01" value="${item.price||''}" oninput="lineItems[${i}].price=parseFloat(this.value)||0;prevUpdate()">
+      <button class="icon-btn" onclick="removeLine(${i})">✕</button>
+    </div>`).join('');
+  prevUpdate();
+}
+function addLine(){lineItems.push({desc:'',qty:1,price:0});renderLines();}
+function removeLine(i){if(lineItems.length===1)return;lineItems.splice(i,1);renderLines();}
+
+function prevUpdate(){
+  const biz=document.getElementById('g-biz')?.value||'YOUR BUSINESS';
+  const num=document.getElementById('g-num')?.value||'REC-001';
+  const addr=document.getElementById('g-addr')?.value||'';
+  const contact=document.getElementById('g-contact')?.value||'';
+  const cust=document.getElementById('g-cust')?.value||'—';
+  const date=document.getElementById('g-date')?.value||'—';
+  const tax=parseFloat(document.getElementById('g-tax')?.value)||0;
+  const footer=document.getElementById('g-footer')?.value||'Thank you for your business!';
+  document.getElementById('prev-biz').textContent=biz;
+  document.getElementById('prev-addr-contact').textContent=[addr,contact].filter(Boolean).join(' · ');
+  document.getElementById('prev-num').textContent=num;
+  document.getElementById('prev-date').textContent=date;
+  document.getElementById('prev-cust').textContent=cust;
+  document.getElementById('prev-tax-label').textContent=`Tax (${tax}%)`;
+  document.getElementById('prev-footer').textContent=footer;
+  let sub=0;
+  document.getElementById('prev-items').innerHTML=lineItems.filter(i=>i.desc||i.price).map(item=>{
+    const tot=(item.qty||1)*(item.price||0);sub+=tot;
+    return `<div class="rp-item-row"><span>${item.desc||'—'}</span><span style="text-align:center;">${item.qty}</span><span>${fmt(item.price)}</span><span style="text-align:right;font-weight:600;">${fmt(tot)}</span></div>`;
+  }).join('');
+  const taxAmt=sub*(tax/100);
+  document.getElementById('prev-sub').textContent=fmt(sub);
+  document.getElementById('prev-tax').textContent=fmt(taxAmt);
+  document.getElementById('prev-grand').textContent=fmt(sub+taxAmt);
+}
+
+function printGen(){
+  const html=document.getElementById('receipt-preview').outerHTML;
+  const w=window.open('','_blank');
+  w.document.write(`<!DOCTYPE html><html><head><title>Receipt</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Plus Jakarta Sans',sans-serif;background:#fff;max-width:440px;margin:auto;}.receipt-paper{background:#fff;color:#111;}.rp-header{background:#111;color:#fff;padding:28px 28px 24px;}.rp-biz-name{font-size:20px;font-weight:800;letter-spacing:-0.5px;margin-bottom:4px;}.rp-biz-sub{font-size:11px;opacity:0.5;font-family:'JetBrains Mono',monospace;}.rp-stamp{display:inline-block;margin-top:14px;background:#00e5a0;color:#111;font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:3px;text-transform:uppercase;padding:4px 10px;border-radius:4px;}.rp-meta{padding:18px 28px;border-bottom:1px solid #f0f0f0;display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:12px;}.rp-meta-item .rp-meta-label{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#aaa;margin-bottom:2px;font-family:'JetBrains Mono',monospace;}.rp-meta-item .rp-meta-val{font-weight:600;font-size:13px;}.rp-items{padding:18px 28px;border-bottom:1px solid #f0f0f0;}.rp-items-head{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#aaa;padding-bottom:10px;border-bottom:1px solid #f0f0f0;margin-bottom:8px;font-family:'JetBrains Mono',monospace;}.rp-item-row{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;padding:8px 0;font-size:13px;border-bottom:1px solid #f8f8f8;}.rp-totals{padding:18px 28px;border-bottom:1px solid #f0f0f0;}.rp-total-row{display:flex;justify-content:space-between;font-size:13px;padding:4px 0;color:#666;}.rp-total-row.grand{font-size:18px;font-weight:800;color:#111;padding-top:12px;margin-top:8px;border-top:2px solid #111;}.rp-footer{padding:20px 28px;background:#f8f8f8;text-align:center;font-size:12px;color:#888;font-family:'JetBrains Mono',monospace;}@media print{body{padding:0}}</style>
+  </head><body>${html}<script>window.onload=()=>setTimeout(()=>window.print(),400);<\/script></body></html>`);
+  w.document.close();
+}
+
+function saveGenRec(){
+  const biz=document.getElementById('g-biz').value||'Business';
+  const num=document.getElementById('g-num').value||'';
+  const tax=parseFloat(document.getElementById('g-tax').value)||0;
+  const sub=lineItems.reduce((s,i)=>s+(i.qty||1)*(i.price||0),0);
+  const amount=sub*(1+tax/100);
+  const date=document.getElementById('g-date').value||new Date().toISOString().split('T')[0];
+  addReceipt({merchant:biz+(num?` (${num})`:''),amount,date,category:'Other',notes:'Generated receipt',file:null});
+  toast('✓ Receipt saved to archive');
+}
+
+// ── UTILS
+function fmt(n){return '$'+(parseFloat(n)||0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');}
+
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.style.opacity='1'; el.style.transform='translateX(-50%) translateY(0)';
+  clearTimeout(el._t);
+  el._t=setTimeout(()=>{el.style.opacity='0';el.style.transform='translateX(-50%) translateY(16px)';},2800);
+}
+
+document.addEventListener('keydown',e=>{
+  if(!document.getElementById('page-calculator').classList.contains('active'))return;
+  if(['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return;
+  if('0123456789.'.includes(e.key))cIn(e.key);
+  else if('+-*/'.includes(e.key))cIn(e.key);
+  else if(e.key==='%')cIn('%');
+  else if(e.key==='Enter'||e.key==='=')cEq();
+  else if(e.key==='Backspace')cDel();
+  else if(e.key==='Escape'){cClear();closeModal();}
+});
+
+init();
+</script>
+</body>
+</html>
